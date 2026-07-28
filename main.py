@@ -36,7 +36,6 @@ class LilitApp:
         self.page.go("/login")
 
     def on_resized(self, e):
-        """Перерисовываем при изменении размера окна/экрана"""
         if self.page.views:
             self.page.update()
 
@@ -78,20 +77,29 @@ class LilitApp:
             self.page.go(top_view.route)
 
     def on_login_success(self, role: str):
-        routes = {"student": "/student", "teacher": "/teacher", "parent": "/parent", "admin": "/admin"}
-        self.page.go(routes.get(role, "/student"))
+        # Ученик и учитель стартуют с расписания
+        routes = {"student": "/schedule", "teacher": "/schedule", "parent": "/parent", "admin": "/admin"}
+        self.page.go(routes.get(role, "/schedule"))
 
     def on_navigate(self, tab: str):
         user = app_state.current_user
         role = user.role if user else "student"
-        base = {"student": "/student", "teacher": "/teacher", "parent": "/parent", "admin": "/admin"}
+        base = {"student": "/schedule", "teacher": "/schedule", "parent": "/parent", "admin": "/admin"}
         route_map = {
-            "home": base.get(role, "/student"), "schedule": "/schedule", "homework": "/grades",
-            "grades": "/grades", "ai_tutor": "/ai_tutor", "ai_homework": "/ai_homework",
-            "leaderboard": "/leaderboard", "ai_test": "/ai_tutor", "notifications": "/parent",
-            "users": "/admin", "classes": "/admin", "profile": "/profile",
+            "home": base.get(role, "/schedule"),
+            "schedule": "/schedule",
+            "homework": "/grades",
+            "grades": "/grades",
+            "ai_tutor": "/ai_tutor",
+            "ai_homework": "/ai_homework",
+            "leaderboard": "/leaderboard",
+            "ai_test": "/ai_tutor",
+            "notifications": "/parent",
+            "users": "/admin",
+            "classes": "/admin",
+            "profile": "/profile",
         }
-        self.page.go(route_map.get(tab, base.get(role, "/student")))
+        self.page.go(route_map.get(tab, base.get(role, "/schedule")))
 
 def main(page: ft.Page):
     LilitApp(page)

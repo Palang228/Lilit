@@ -1,8 +1,9 @@
-"""Дашборд учителя с PNG-иконками"""
+"""Дашборд учителя — с нижним навбаром как у ученика"""
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
 from components.custom_icons import action_icon, status_icon
+from components.navbar import BottomNavBar
 
 class TeacherDashboard(ft.View):
     def __init__(self, page: ft.Page, on_navigate):
@@ -40,15 +41,23 @@ class TeacherDashboard(ft.View):
             elevation=2,
         )
 
-        self.controls = [
-            ft.AppBar(title=ft.Text("A_ljurnal — Учитель"), actions=[
-                ft.Container(content=action_icon("logout", size=20), on_click=self.logout, padding=8, tooltip="Выйти"),
-            ]),
-            ft.Container(
-                content=ft.Column([greeting, ft.Divider(), classes_card, ft.Divider(), actions, ft.Divider(), unchecked],
-                    spacing=15, scroll=ft.ScrollMode.AUTO),
-                padding=20, expand=True,
+        main_content = ft.Container(
+            content=ft.Column(
+                [greeting, ft.Divider(), classes_card, ft.Divider(), actions, ft.Divider(), unchecked],
+                spacing=15, scroll=ft.ScrollMode.AUTO,
             ),
+            padding=20,
+            expand=True,
+        )
+
+        self.appbar = ft.AppBar(title=ft.Text("A_ljurnal — Учитель"))
+
+        self.controls = [
+            ft.Column(
+                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="ai_tutor")],
+                expand=True,
+                spacing=0,
+            )
         ]
 
     def _build_classes(self):
@@ -60,7 +69,7 @@ class TeacherDashboard(ft.View):
     def _build_unchecked(self):
         try:
             sub_res = supabase.get_submissions()
-            subs = sub_res.data if hasattr(sub_res, 'data') else []
+            subs = sub_res.data if hasattr(sub_res, "data") else []
             unchecked = [s for s in subs if s.get("status") == "submitted"]
             if not unchecked: return ft.Text("Все работы проверены! 🎉", color=ft.colors.GREEN)
             items = []
