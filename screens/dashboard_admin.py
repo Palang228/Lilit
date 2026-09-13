@@ -1,60 +1,53 @@
-"""Дашборд админа с PNG-иконками"""
+"""Панель администратора."""
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
-from components.custom_icons import action_icon
 
 class AdminDashboard(ft.View):
-    def __init__(self, page: ft.Page, on_navigate):
-        super().__init__(route="/admin")
-        self.page = page
-        self.on_navigate = on_navigate
-        self.user = app_state.current_user
-        self.build_ui()
-
+    def __init__(self,page,on_navigate):
+        super().__init__(route="/admin"); self.page=page; self.on_navigate=on_navigate; self.user=app_state.current_user; self.build_ui()
     def build_ui(self):
-        greeting = ft.Text(f"Администрирование, {self.user.full_name}! ⚙️", size=24, weight=ft.FontWeight.BOLD)
-        stats = ft.Row(
-            [self._admin_card("👥", "Пользователей", "...", ft.colors.BLUE), self._admin_card("🏫", "Классов", "...", ft.colors.GREEN), self._admin_card("📚", "Предметов", "...", ft.colors.PURPLE)],
-            alignment=ft.MainAxisAlignment.SPACE_EVENLY,
-        )
-        users_card = ft.Card(
-            content=ft.Container(
-                content=ft.Column([
-                    ft.Text("👤 Управление пользователями", size=16, weight=ft.FontWeight.BOLD),
-                    ft.ElevatedButton(content=ft.Row([action_icon("add", size=18), ft.Text("  Создать пользователя")]), on_click=self.show_create_user),
-                    ft.ElevatedButton(content=ft.Row([action_icon("check", size=18), ft.Text("  Список пользователей")]), on_click=lambda e: self.on_navigate("users")),
-                ], spacing=10),
-                padding=15,
-            ),
-            elevation=2,
-        )
-        self.controls = [
-            ft.AppBar(title=ft.Text("A_ljurnal — Админ"), actions=[
-                ft.Container(content=action_icon("logout", size=20), on_click=self.logout, padding=8, tooltip="Выйти"),
-            ]),
-            ft.Container(content=ft.Column([greeting, ft.Divider(), stats, ft.Divider(), users_card], spacing=15, scroll=ft.ScrollMode.AUTO), padding=20, expand=True),
-        ]
-
-    def _admin_card(self, emoji, label, value, color):
-        return ft.Card(content=ft.Container(content=ft.Column([ft.Text(emoji, size=30), ft.Text(value, size=22, weight=ft.FontWeight.BOLD, color=color), ft.Text(label, size=12, color=ft.colors.ON_SURFACE_VARIANT)], horizontal_alignment=ft.CrossAxisAlignment.CENTER, spacing=5), padding=15, width=100), elevation=2)
-
-    def show_create_user(self, e):
-        def close_dlg(e): dlg.open = False; self.page.update()
+        stats=[]
+        for emoji,label,table in [("👥","Пользователи","profiles"),("📚","Предметы","subjects"),("📝","ДЗ","homeworks")]:
+            try:
+                count=supabase.admin_count(table).count
+                stats.append(self._card(emoji,label,str(count)))
+            except Exception: stats.append(self._card(emoji,label,"—"))
+        self.controls=[ft.AppBar(title=ft.Text("A_ljurnal — Админ"),actions=[ft.IconButton(ft.icons.LOGOUT,on_click=self.logout)]),
+            ft.Container(content=ft.Column([
+                ft.Text(f"Администрирование, {self.user.full_name}! ⚙️",size=24,weight=ft.FontWeight.BOLD),
+                ft.Row(stats,alignment=ft.MainAxisAlignment.SPACE_EVENLY,wrap=True),
+                ft.Card(content=ft.Container(content=ft.Column([
+                    ft.Text("Управление пользователями",size=17,weight=ft.FontWeight.BOLD),
+                    ft.ElevatedButton("Создать пользователя",icon=ft.icons.ADD,on_click=self.show_create_user),
+                    ft.ElevatedButton("Открыть список пользователей",icon=ft.icons.PEOPLE,on_click=self.show_users)
+                ]),padding=15))
+            ],scroll=ft.ScrollMode.AUTO,spacing=15),padding=20,expand=True)]
+    def _card(self,emoji,label,value):
+        return ft.Card(content=ft.Container(content=ft.Column([ft.Text(emoji,size=28),ft.Text(value,size=21,weight=ft.FontWeight.BOLD),ft.Text(label,size=12)],horizontal_alignment=ft.CrossAxisAlignment.CENTER),padding=14,width=120))
+    def show_create_user(self,e):
+        email=ft.TextField(label="Email"); password=ft.TextField(label="Пароль",password=True); name=ft.TextField(label="ФИО")
+        role=ft.Dropdown(label="Роль",options=[ft.dropdown.Option(x) for x in ["student","teacher","parent","admin"]],value="student")
+        cls=ft.TextField(label="Класс (для ученика/учителя)")
+        def close(e): dlg.open=False; self.page.update()
         def create(e):
             try:
-                supabase.admin_create_user(email_field.value, password_field.value, {"full_name": name_field.value, "role": role_dropdown.value})
-                close_dlg(e); self.page.show_snack_bar(ft.SnackBar(ft.Text("Пользователь создан!")))
-            except Exception as ex: self.page.show_snack_bar(ft.SnackBar(ft.Text(f"Ошибка: {str(ex)}")))
-        email_field = ft.TextField(label="Email")
-        password_field = ft.TextField(label="Пароль", password=True)
-        name_field = ft.TextField(label="ФИО")
-        role_dropdown = ft.Dropdown(label="Роль", options=[ft.dropdown.Option("student"), ft.dropdown.Option("teacher"), ft.dropdown.Option("parent"), ft.dropdown.Option("admin")])
-        dlg = ft.AlertDialog(title=ft.Text("Создать пользователя"), content=ft.Column([email_field, password_field, name_field, role_dropdown], tight=True), actions=[ft.TextButton("Отмена", on_click=close_dlg), ft.ElevatedButton("Создать", on_click=create)])
-        self.page.dialog = dlg; dlg.open = True; self.page.update()
-
-    def logout(self, e):
-        try: supabase.sign_out()
-        except: pass
-        app_state.clear()
-        self.page.go("/login")
+                auth=supabase.admin_create_user(email.value,password.value,{"full_name":name.value.strip(),"role":role.value})
+                uid=auth.user.id
+                supabase.admin_update_profile(uid,{"full_name":name.value.strip(),"role":role.value,"class_name":cls.value.strip() or None})
+                close(e); self.page.show_snack_bar(ft.SnackBar(ft.Text("Пользователь создан.")))
+            except Exception as ex: self.page.show_snack_bar(ft.SnackBar(ft.Text(f"Ошибка: {ex}")))
+        dlg=ft.AlertDialog(title=ft.Text("Создать пользователя"),content=ft.Column([email,password,name,role,cls],tight=True),actions=[ft.TextButton("Отмена",on_click=close),ft.ElevatedButton("Создать",on_click=create)])
+        self.page.dialog=dlg; dlg.open=True; self.page.update()
+    def show_users(self,e):
+        try: users=supabase.admin_list_profiles().data or []
+        except Exception as ex: self.page.show_snack_bar(ft.SnackBar(ft.Text(str(ex)))); return
+        content=ft.Column([ft.ListTile(title=ft.Text(u.get("full_name","—")),subtitle=ft.Text(f"{u.get('role','—')} • {u.get('class_name') or 'без класса'}")) for u in users],scroll=ft.ScrollMode.AUTO)
+        dlg=ft.AlertDialog(title=ft.Text("Пользователи"),content=ft.Container(content=content,width=500,height=500),actions=[ft.TextButton("Закрыть",on_click=lambda e:self._close_dialog(dlg))])
+        self.page.dialog=dlg; dlg.open=True; self.page.update()
+    def _close_dialog(self,dlg):
+        dlg.open=False; self.page.update()
+    def logout(self,e):
+        try:supabase.sign_out()
+        except:pass
+        app_state.clear(); self.page.go("/login")

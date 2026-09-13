@@ -88,7 +88,7 @@ class StudentDashboard(ft.View):
 
         self.controls = [
             ft.Column(
-                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="ai_tutor")],
+                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="schedule")],
                 expand=True,
                 spacing=0,
             )

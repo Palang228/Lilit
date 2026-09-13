@@ -1,8 +1,7 @@
-"""Дашборд учителя — с нижним навбаром как у ученика"""
+"""Дашборд учителя — с нижним навбаром"""
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
-from components.custom_icons import action_icon, status_icon
 from components.navbar import BottomNavBar
 
 class TeacherDashboard(ft.View):
@@ -26,9 +25,9 @@ class TeacherDashboard(ft.View):
 
         actions = ft.Row(
             [
-                ft.ElevatedButton(content=ft.Row([action_icon("add", size=18), ft.Text("  Выдать ДЗ")]), on_click=lambda e: self.on_navigate("homework")),
-                ft.ElevatedButton(content=ft.Row([action_icon("check", size=18), ft.Text("  Поставить оценку")]), on_click=lambda e: self.on_navigate("grades")),
-                ft.ElevatedButton(content=ft.Row([action_icon("send", size=18), ft.Text("  Сгенерировать тест")]), on_click=lambda e: self.on_navigate("ai_test")),
+                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.ADD, size=18), ft.Text("  Выдать ДЗ")]), on_click=lambda e: self.on_navigate("homework")),
+                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.CHECK, size=18), ft.Text("  Поставить оценку")]), on_click=lambda e: self.on_navigate("grades")),
+                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.SEND, size=18), ft.Text("  Сгенерировать тест")]), on_click=lambda e: self.on_navigate("ai_test")),
             ],
             wrap=True, spacing=10,
         )
@@ -50,11 +49,11 @@ class TeacherDashboard(ft.View):
             expand=True,
         )
 
-        self.appbar = ft.AppBar(title=ft.Text("A_ljurnal — Учитель"))
+        self.appbar = ft.AppBar(title=ft.Text("A_ljurnal — Учитель"), actions=[ft.IconButton(ft.icons.LOGOUT, tooltip="Выйти", on_click=self.logout)])
 
         self.controls = [
             ft.Column(
-                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="ai_tutor")],
+                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="teacher")],
                 expand=True,
                 spacing=0,
             )
@@ -76,7 +75,7 @@ class TeacherDashboard(ft.View):
             for s in unchecked[:3]:
                 student = s.get("profiles", {}).get("full_name", "Ученик")
                 hw = s.get("homeworks", {}).get("topic", "Задание")
-                items.append(ft.ListTile(leading=status_icon("warning", size=20), title=ft.Text(f"{student} — {hw}"), trailing=ft.TextButton("Проверить")))
+                items.append(ft.ListTile(leading=ft.Icon(ft.icons.WARNING, color=ft.colors.ORANGE, size=20), title=ft.Text(f"{student} — {hw}"), trailing=ft.TextButton("Проверить")))
             return ft.Column(items, spacing=0)
         except: return ft.Text("Ошибка загрузки", color=ft.colors.ON_SURFACE_VARIANT)
 
