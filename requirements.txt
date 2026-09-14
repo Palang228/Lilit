@@ -1,5 +1,5 @@
-flet>=0.28,<1
-supabase>=2.15,<3
-google-genai>=1.0,<2
-Pillow>=10,<12
-python-dotenv>=1.0,<2
+flet
+supabase
+python-dotenv
+pillow
+google-genai

@@ -1,8 +1,9 @@
-"""Дашборд ученика — адаптивный с BottomNavBar внизу"""
+"""Дашборд ученика"""
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
 from components.navbar import BottomNavBar
+from components.topbar import TopBar
 
 class StudentDashboard(ft.View):
     def __init__(self, page: ft.Page, on_navigate):
@@ -19,6 +20,22 @@ class StudentDashboard(ft.View):
 
     def load_data(self):
         try:
+            if not self.user.class_name:
+                try:
+                    profile = supabase.refresh_profile(self.user.user_id) or {}
+                    if profile.get("class_name"):
+                        self.user.class_name = profile.get("class_name")
+                        self.user.metadata = profile
+                    else:
+                        import re
+                        local = str(self.user.email or "").split("@", 1)[0].lower()
+                        m = re.fullmatch(r"student(\d+)", local)
+                        if m:
+                            grade = 5 if int(m.group(1)) == 4 else int(m.group(1))
+                            self.user.class_name = f"{grade} класс"
+                    app_state.set_user(self.user)
+                except Exception:
+                    pass
             if self.user.class_name:
                 hw_res = supabase.get_homeworks(class_name=self.user.class_name)
                 self.homeworks_count = len(hw_res.data) if hasattr(hw_res, 'data') else 0
@@ -78,17 +95,12 @@ class StudentDashboard(ft.View):
             expand=True,
         )
 
-        self.appbar = ft.AppBar(
-            title=ft.Text("A_ljurnal — Ученик"),
-            actions=[
-                ft.IconButton(ft.icons.SWITCH_ACCOUNT, tooltip="Сменить аккаунт", on_click=self.switch_account),
-                ft.IconButton(ft.icons.LOGOUT, tooltip="Выйти", on_click=self.logout),
-            ],
-        )
-
         self.controls = [
             ft.Column(
-                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="schedule")],
+                [TopBar("Лилит — Ученик", actions=[
+                    ft.IconButton(ft.icons.SWITCH_ACCOUNT, tooltip="Сменить аккаунт", on_click=self.switch_account),
+                    ft.IconButton(ft.icons.LOGOUT, tooltip="Выйти", on_click=self.logout),
+                ]), main_content, BottomNavBar(self.page, self.on_navigate, active_tab="schedule")],
                 expand=True,
                 spacing=0,
             )
@@ -133,5 +145,6 @@ class StudentDashboard(ft.View):
         try: supabase.sign_out()
         except: pass
         app_state.clear()
+        supabase.clear_saved_session()
         self.page.client_storage.remove("saved_accounts")
         self.page.go("/login")

@@ -4,6 +4,7 @@ import flet as ft
 from models.user import app_state
 from services.gemini_service import gemini
 from services.supabase_client import supabase
+from components.topbar import TopBar
 
 class AIHomeworkChecker(ft.View):
     def __init__(self,page,on_navigate):
@@ -26,7 +27,7 @@ class AIHomeworkChecker(ft.View):
             ft.Text("📝 Что потренировать",weight=ft.FontWeight.BOLD),self.tasks_list
         ],spacing=8),padding=18))
         self.loading=ft.ProgressRing(visible=False)
-        self.controls=[ft.AppBar(title=ft.Text("AI Проверка ДЗ")),
+        self.controls=[TopBar("AI Проверка ДЗ"),
             ft.Container(content=ft.Column([
                 ft.Text("📸 Загрузите фото выполненной работы",size=20,weight=ft.FontWeight.BOLD),
                 self.homework_dropdown,

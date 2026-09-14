@@ -16,7 +16,7 @@ class TestGeneratorScreen(ft.View):
         self.count=ft.Dropdown(label="Количество",value="15",options=[ft.dropdown.Option(str(x)) for x in [10,15,20]],width=150)
         self.output=ft.Column(spacing=10)
         self.loading=ft.ProgressRing(visible=False)
-        self.controls=[ft.AppBar(title=ft.Text("AI Генератор тестов")),
+        self.controls=[ft.AppBar(leading=ft.IconButton(ft.icons.ARROW_BACK, tooltip="Назад", on_click=lambda e: self.page.go("/teacher")), title=ft.Text("AI Генератор тестов")),
             ft.Container(content=ft.Column([ft.Text("Создай тест для самопроверки",size=20,weight=ft.FontWeight.BOLD),
                 self.topic,self.subject,ft.Row([self.count,ft.ElevatedButton("Сгенерировать",icon=ft.icons.AUTO_AWESOME,on_click=self.generate),self.loading]),
                 ft.Divider(),self.output],scroll=ft.ScrollMode.AUTO,spacing=12),padding=15,expand=True)]

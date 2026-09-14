@@ -2,6 +2,7 @@
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
+from components.topbar import TopBar
 
 class LeaderboardScreen(ft.View):
     def __init__(self,page,on_navigate):
@@ -33,5 +34,5 @@ class LeaderboardScreen(ft.View):
             ft.Text(f"Место: {me_place or '—'}",weight=ft.FontWeight.BOLD),
             ft.Text(f"XP: {me_xp}",weight=ft.FontWeight.BOLD)
         ],alignment=ft.MainAxisAlignment.SPACE_EVENLY),padding=14))
-        self.controls=[ft.AppBar(title=ft.Text("🏆 Рейтинг класса")),
+        self.controls=[TopBar("🏆 Рейтинг класса"),
             ft.Container(content=ft.Column([stats,ft.Text("Топ учеников",size=18,weight=ft.FontWeight.BOLD),col],scroll=ft.ScrollMode.AUTO,spacing=12),padding=15,expand=True)]

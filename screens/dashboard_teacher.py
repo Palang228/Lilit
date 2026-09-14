@@ -1,8 +1,13 @@
-"""Дашборд учителя — с нижним навбаром"""
+"""Дашборд учителя"""
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
 from components.navbar import BottomNavBar
+from components.topbar import TopBar
+
+
+PRIMARY = ft.colors.DEEP_PURPLE
+
 
 class TeacherDashboard(ft.View):
     def __init__(self, page: ft.Page, on_navigate):
@@ -13,74 +18,109 @@ class TeacherDashboard(ft.View):
         self.build_ui()
 
     def build_ui(self):
-        greeting = ft.Text(f"Здравствуйте, {self.user.full_name}! 👨‍🏫", size=24, weight=ft.FontWeight.BOLD)
-
-        classes_card = ft.Card(
-            content=ft.Container(
-                content=ft.Column([ft.Text("📋 Мои классы", size=16, weight=ft.FontWeight.BOLD), self._build_classes()], spacing=5),
-                padding=15,
-            ),
-            elevation=2,
-        )
-
-        actions = ft.Row(
-            [
-                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.ADD, size=18), ft.Text("  Выдать ДЗ")]), on_click=lambda e: self.on_navigate("homework")),
-                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.CHECK, size=18), ft.Text("  Поставить оценку")]), on_click=lambda e: self.on_navigate("grades")),
-                ft.ElevatedButton(content=ft.Row([ft.Icon(ft.icons.SEND, size=18), ft.Text("  Сгенерировать тест")]), on_click=lambda e: self.on_navigate("ai_test")),
-            ],
-            wrap=True, spacing=10,
-        )
-
-        unchecked = ft.Card(
-            content=ft.Container(
-                content=ft.Column([ft.Text("🔍 Непроверенные работы", size=16, weight=ft.FontWeight.BOLD), self._build_unchecked()], spacing=0),
-                padding=15,
-            ),
-            elevation=2,
-        )
-
-        main_content = ft.Container(
-            content=ft.Column(
-                [greeting, ft.Divider(), classes_card, ft.Divider(), actions, ft.Divider(), unchecked],
-                spacing=15, scroll=ft.ScrollMode.AUTO,
-            ),
-            padding=20,
-            expand=True,
-        )
-
-        self.appbar = ft.AppBar(title=ft.Text("A_ljurnal — Учитель"), actions=[ft.IconButton(ft.icons.LOGOUT, tooltip="Выйти", on_click=self.logout)])
-
+        classes = self._teacher_classes()
         self.controls = [
-            ft.Column(
-                [main_content, BottomNavBar(self.page, self.on_navigate, active_tab="teacher")],
-                expand=True,
-                spacing=0,
-            )
+            ft.Column([
+                TopBar("Лилит — Учитель", actions=[
+                    ft.IconButton(ft.icons.CALENDAR_TODAY, tooltip="Расписание", on_click=lambda e: self.on_navigate("schedule")),
+                    ft.IconButton(ft.icons.PERSON, tooltip="Профиль", on_click=lambda e: self.on_navigate("profile")),
+                ]),
+                ft.Container(
+                    content=ft.Column([
+                        ft.Text(f"Здравствуйте, {self.user.full_name}!", size=24, weight=ft.FontWeight.BOLD),
+                        ft.Text("Выберите класс, чтобы открыть его журнал и домашние задания.", size=14, color=ft.colors.ON_SURFACE_VARIANT),
+                        ft.Divider(height=20),
+                        ft.Text("Мои классы", size=18, weight=ft.FontWeight.BOLD),
+                        self._build_class_grid(classes),
+                    ], spacing=10, scroll=ft.ScrollMode.AUTO),
+                    padding=20,
+                    expand=True,
+                ),
+                BottomNavBar(self.page, self.on_navigate, active_tab="teacher"),
+            ], expand=True, spacing=0)
         ]
 
-    def _build_classes(self):
+    def _teacher_classes(self):
         try:
-            if self.user.class_name: return ft.Text(f"Класс: {self.user.class_name}", size=14)
-            return ft.Text("Классы загружаются...", color=ft.colors.ON_SURFACE_VARIANT)
-        except: return ft.Text("Ошибка", color=ft.colors.RED)
+            assignments = supabase.get_teacher_assignments(self.user.user_id).data or []
+            # Если в локальном кэше раньше сохранился пустой список, сразу перепроверяем Supabase.
+            if not assignments:
+                assignments = supabase.refresh_teacher_assignments(self.user.user_id)
+            grouped = {}
+            for a in assignments:
+                cls = a.get("class_name")
+                if not cls:
+                    continue
+                grouped.setdefault(cls, [])
+                subject = (a.get("subjects") or {}).get("name")
+                if subject and subject not in grouped[cls]:
+                    grouped[cls].append(subject)
+            if not grouped and self.user.class_name:
+                grouped[self.user.class_name] = []
+            from concurrent.futures import ThreadPoolExecutor
+            class_items = sorted(grouped.items())
+            def count_students(item):
+                cls, subjects = item
+                try:
+                    rows = supabase.get_students_for_class(cls)
+                    count = len(rows)
+                except Exception:
+                    count = 0
+                return {"class_name": cls, "subjects": subjects, "count": count}
+            with ThreadPoolExecutor(max_workers=min(8, max(1, len(class_items)))) as pool:
+                return list(pool.map(count_students, class_items))
+        except Exception:
+            return []
 
-    def _build_unchecked(self):
-        try:
-            sub_res = supabase.get_submissions()
-            subs = sub_res.data if hasattr(sub_res, "data") else []
-            unchecked = [s for s in subs if s.get("status") == "submitted"]
-            if not unchecked: return ft.Text("Все работы проверены! 🎉", color=ft.colors.GREEN)
-            items = []
-            for s in unchecked[:3]:
-                student = s.get("profiles", {}).get("full_name", "Ученик")
-                hw = s.get("homeworks", {}).get("topic", "Задание")
-                items.append(ft.ListTile(leading=ft.Icon(ft.icons.WARNING, color=ft.colors.ORANGE, size=20), title=ft.Text(f"{student} — {hw}"), trailing=ft.TextButton("Проверить")))
-            return ft.Column(items, spacing=0)
-        except: return ft.Text("Ошибка загрузки", color=ft.colors.ON_SURFACE_VARIANT)
+    def _build_class_grid(self, classes):
+        if not classes:
+            return ft.Container(
+                content=ft.Text("У вас пока нет закреплённых классов.", color=ft.colors.ON_SURFACE_VARIANT),
+                padding=20,
+                border_radius=16,
+                bgcolor=ft.colors.SURFACE_VARIANT,
+            )
+        cards = []
+        palette = [
+            (ft.colors.BLUE_50, ft.colors.BLUE_700),
+            (ft.colors.GREEN_50, ft.colors.GREEN_700),
+            (ft.colors.DEEP_PURPLE_50, ft.colors.DEEP_PURPLE_700),
+            (ft.colors.ORANGE_50, ft.colors.ORANGE_700),
+            (ft.colors.CYAN_50, ft.colors.CYAN_700),
+            (ft.colors.PINK_50, ft.colors.PINK_700),
+        ]
+        for i, item in enumerate(classes):
+            bg, accent = palette[i % len(palette)]
+            chips = [ft.Container(
+                content=ft.Text(s, size=11, color=accent),
+                bgcolor=ft.colors.WHITE,
+                border_radius=12,
+                padding=ft.padding.symmetric(horizontal=9, vertical=4),
+            ) for s in item["subjects"][:3]]
+            card = ft.Container(
+                content=ft.Column([
+                    ft.Row([
+                        ft.Container(
+                            content=ft.Icon(ft.icons.GROUP, color=accent, size=22),
+                            width=44, height=44, border_radius=14, bgcolor=ft.colors.WHITE,
+                            alignment=ft.alignment.center,
+                        ),
+                        ft.Icon(ft.icons.CHEVRON_RIGHT, color=accent),
+                    ], alignment=ft.MainAxisAlignment.SPACE_BETWEEN),
+                    ft.Text(item["class_name"], size=20, weight=ft.FontWeight.BOLD),
+                    ft.Text(f"{item['count']} учеников", size=12, color=ft.colors.ON_SURFACE_VARIANT),
+                    ft.Row(chips, wrap=True, spacing=5) if chips else ft.Text("Предмет не указан", size=11, color=ft.colors.ON_SURFACE_VARIANT),
+                ], spacing=8),
+                bgcolor=bg,
+                border_radius=18,
+                padding=16,
+                border=ft.border.all(1, ft.colors.OUTLINE_VARIANT),
+                on_click=lambda e, cls=item["class_name"]: self._open_class(cls),
+                ink=True,
+            )
+            cards.append(card)
+        return ft.Row(cards, wrap=True, spacing=12, run_spacing=12)
 
-    def logout(self, e):
-        try: supabase.sign_out()
-        except: pass
-        app_state.clear()
-        self.page.go("/login")
+    def _open_class(self, class_name):
+        app_state.selected_teacher_class = class_name
+        self.page.go("/teacher_class")

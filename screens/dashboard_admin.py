@@ -2,6 +2,7 @@
 import flet as ft
 from models.user import app_state
 from services.supabase_client import supabase
+from components.topbar import TopBar
 
 class AdminDashboard(ft.View):
     def __init__(self,page,on_navigate):
@@ -13,7 +14,7 @@ class AdminDashboard(ft.View):
                 count=supabase.admin_count(table).count
                 stats.append(self._card(emoji,label,str(count)))
             except Exception: stats.append(self._card(emoji,label,"—"))
-        self.controls=[ft.AppBar(title=ft.Text("A_ljurnal — Админ"),actions=[ft.IconButton(ft.icons.LOGOUT,on_click=self.logout)]),
+        self.controls=[TopBar("Лилит — Админ", actions=[ft.IconButton(ft.icons.LOGOUT,on_click=self.logout)]),
             ft.Container(content=ft.Column([
                 ft.Text(f"Администрирование, {self.user.full_name}! ⚙️",size=24,weight=ft.FontWeight.BOLD),
                 ft.Row(stats,alignment=ft.MainAxisAlignment.SPACE_EVENLY,wrap=True),
@@ -28,7 +29,7 @@ class AdminDashboard(ft.View):
     def show_create_user(self,e):
         email=ft.TextField(label="Email"); password=ft.TextField(label="Пароль",password=True); name=ft.TextField(label="ФИО")
         role=ft.Dropdown(label="Роль",options=[ft.dropdown.Option(x) for x in ["student","teacher","parent","admin"]],value="student")
-        cls=ft.TextField(label="Класс (для ученика/учителя)")
+        cls=ft.TextField(label="Класс (например, 9Б)", hint_text="Для ученика: 5А, 9Б, 11Б")
         def close(e): dlg.open=False; self.page.update()
         def create(e):
             try:
